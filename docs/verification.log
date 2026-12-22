@@ -1,0 +1,143 @@
+# 14.20 on-console verification milestones
+
+## This repo's own run — kdump
+
+Date: 2026-12-22. Console: retail PS5 Slim (disc), firmware 14.20 (`fw=0x14200007`).
+Chain: Unkown607/PS5-14.20-WebKit-Chain bundle (PR #415), `elfldr.elf` slot replaced by
+`payloads/kdump/kdump.elf` (99,656 bytes), PS5 User's Guide opened as the first page.
+LAN IPs and request headers removed.
+
+Receiver output (sanitized):
+
+```
+[ps5] INFO ps5-kdump fw=0x14200007 uid=0 euid=0 slide=0x171e0000 ktext=0xffffffff973f0000 kdata=0xffffffff980d0000 allproc=0xffffffff9a9a9ea0 rootvnode=0xffffffff9b22b510 secflags=0xffffffff98e74064 qa=0xffffffff98e74088 utok=0xffffffff98e740f0 secflags_rc=0 secflags_val=0x00000017 allproc_rc=0 allproc_val=0xfffffbe73a82ccf0 rootvnode_rc=0 rootvnode_val=0xfffffbe301d061c0 text_dump=0
+[ps5] BEGIN
+[+] section rodata: base 0xffffffff980d0000
+[+] section data: base 0xffffffff98e75000
+[+] section bss: base 0xffffffff9a151c28
+[+] done: 51912768 bytes in 3 section(s), 0 failed chunk(s)
+```
+
+Host beacons (sanitized, one run):
+
+```
+p12fd-root-check|getuid=0x00000000|geteuid=0x00000000|k1=358
+p12fd-secflags|slide=0x171e0000|addr=0xffffffff98e74064|pageOff=0x64|wr=0x00000400|rd=0x00001000|flags=0x100000000000003|target=0x3019008702|qa=0x0|utoken=0x0|k1=366
+p12fd-gpu-leaf-verified|rd=0x00000008|val=0x400000b576177|expect=0x400000b576177|ok=1|k1=420
+p12fd-gpu-srccheck|srcFlags=0x100000000000017|want=0x100000000000017|k1=420
+p12fs-start|uid_patched=1|gpu_write_ok=1|k1=422
+p12esc2-jitshm-exec|entry=0x2011b8000|mem=0x1122334455667788|ok=1|pid=0x00000051|rv659=0x00000000|n=30|k1=708
+p12esc2-elf-exec|ptr=0x2011b82d8|expect=0x2011b82d8|magic=0x1122334455667788|ok=1|k1=842
+p12esc2-pa-ready|lastWr=0x4|args=0x10009a4400|getpid=0x82e9b3a50|rwpipe=2071,2072|rwpair=2078,2079|kpipe=0xfffffbe363004240|kdata=0xffffffff980d0000|slide=0x171e0000|k1=1083
+p12esc2-elx-fetch|status=200|len=99656|magic=7f454c46|rx=0x2011c0000|rw=0x201240000
+p12esc2-elx-loaded|entry=0x2012c0000|bias=0x2012c0000|base=0x2012c0000|dst=0x2012c0000|rwx=1|mainRet=0|stopSys=0|stopKernel=0|stopInit=0|img=0x80000|copied=0x5e000|wr=0x00001000|rd=0x00001000|k1=1271
+p12esc2-elx-pre|entry=0x2012c0000|args=0x10009a4400|getpid=0x82e9b3a50|kpipe=0xfffffbe363004240|kdata=0xffffffff980d0000|ovr=1|rwpipe=2071,2072|rwpair=2078,2079|k1=1283
+p12esc2-elx-ret|out=0|entry=0x2012c0000|k1=1284
+VERDICT P12FD_GPU_WRITE|payloadWr=0x00000400|leafWr=0x00000008|io=0x00000000|ns=0xffffffff|drain=0x00000008|restoreWr=0x00000008|restoreVal=0x400000b576177|expect=0x400000b576177|jx=0x1122334455667788|jxOk=1|modRv=0x00000000|modN=30
+```
+
+Dump checks (`python3 tools/verify_1420_dump.py kdump-out --kdata 0xffffffff980d0000`):
+
+```
+[PASS] rodata size: 14307328 vs 14307328
+[PASS] data size: 19778600 vs 19778600
+[PASS] bss size: 17826840 vs 17826840
+[PASS] security_flags: 0x0100000000000017
+[PASS] qa_flags: 0x0000000000010300
+[PASS] utoken_flags: 0x0000000100000000
+[PASS] build string: 'r230367/releases/14.20 Oct 14 2026 02:17:47'
+[PASS] native sysent: 732/732
+[PASS] compat sysent: 674/674
+[PASS] allproc / rootvnode / pidhashtbl / pidhash_mask / allproc_lock
+summary: 15/15 checks pass
+```
+
+Section hashes are in `OFFSETS-14.20.md` and `docs/dump-notes.md`.
+
+## This repo's own runs — krw
+
+Date: 2026-12-22. Same PS5 Slim (disc), firmware 14.20 (`fw=0x14200007`). Chain bundle with
+`elfldr.elf` replaced by `payloads/krw/krw.elf` (99,656 bytes). Client:
+`python3 tools/krw.py <PS5_IP> --wait 900 shell`. LAN IPs removed.
+
+### First runs (krw.elf sha256 `05e1b681d820186b0d973fe25ab361d9b12173dd979c4cd8a0b8d6b5d901167b`)
+
+Run slide `0x1e70000`, kdata `0xffffffff82d60000` (`p12esc2-elx-pre`):
+
+```
+krw> status
+OK fw=0x14200007 uid=0 euid=0 slide=0x1e70000 text=0xffffffff82080000 data=0xffffffff83b05000 secflags=0xffffffff83b04064(sf_rc=0,sf=0x00000017,sf64=0x0100000000000017) allproc=0xffffffff85639ea0(val=0xffffb80f50f94000) rootvnode=0xffffffff85ebb510(val=0xffffb80f0c59dc20) pidhashtbl=0xffffffff85639e38(mask=0xff) build="r230367/releases/14.20 Oct 14 2026 02:17:47"
+krw> selftest
+OK selftest=PASS read1_rc=0 write_rc=0 read2_rc=0 orig=0xffffb80f50f94000 back=0xffffb80f50f94000
+krw> cred 1
+ERR proc_not_found pid=1
+krw> quit
+OK bye
+```
+
+`status` matched the dump and `selftest` proved `kernel_copyout` + `kernel_copyin` on ordinary RW
+memory. `cred 1` failed because `krw_find_proc` used the pid hashtable bucket with the wrong chain
+offset (`proc+0xC0` instead of the `allproc` list at `proc+0x00`).
+
+A later run (slide `0x48140000`) captured the WebProcess pid `0x50` (`proc=0xffffcb74526a4cf0`)
+and direct `r64` reads confirmed the layout:
+
+```
+krw> r64 0xffffcb74526a4cf0
+OK 0xffffcb74526a59e0
+krw> r64 0xffffcb74526a4dac
+OK 0x0000000000000050
+krw> r64 0xffffcb74526a4d30
+OK 0xffffcb7466dc1e00
+krw> r64 0xffffffffcb909e38
+OK 0xffffcb7401767000
+krw> r64 0xffffcb7401767280
+OK 0xffffcb74526a4cf0
+```
+
+* `proc+0x00` = `next` = `0xffffcb74526a59e0` (matches `p12proc-1` on the host).
+* `proc+0xBC` = pid `0x50` (80).
+* `proc+0x40` = `ucred` = `0xffffcb7466dc1e00` (matches `p12fd-pipe-objs proc_ucred`).
+* `pidhashtbl` (`0xffffffffcb909e38`, after slide) holds a heap table pointer
+  `0xffffcb7401767000`; bucket `0x50 & 0xff` = table `+ 0x280` points back to the WebProcess
+  `proc`. This is what the old hashtable lookup missed.
+
+`krw_find_proc` was fixed to start at `allproc` and walk `proc+0x00`, reading pid from `proc+0xBC`.
+
+### Final run (krw.elf sha256 `fea17cf191ecb2a9dbcdcfc1c71f69989423bfbf87166216bf06b78da2bb86d6`)
+
+Run slide `0x14d30000`; kdata `0xffffffff95c20000` (rodata base = runtime text + `0xce0000`).
+
+```
+krw> status
+OK fw=0x14200007 uid=0 euid=0 slide=0x14d30000 text=0xffffffff94f40000 data=0xffffffff969c5000 secflags=0xffffffff969c4064(sf_rc=0,sf=0x00000017,sf64=0x0100000000000017) allproc=0xffffffff984f9ea0(val=0xffffbc3d51b00000) rootvnode=0xffffffff98d7b510(val=0xffffbc3d025214a0) pidhashtbl=0xffffffff984f9e38(mask=0xff) build="r230367/releases/14.20 Oct 14 2026 02:17:47"
+krw> proc 80
+OK pid=80 proc=0xffffbc3d51b00000 ucred=0xffffbc3d50c05600 fd=0xffffbc3d3a4327f0 state=1
+krw> cred 80
+OK pid=80 proc=0xffffbc3d51b00000 ucred=0xffffbc3d50c05600 uid=0 ruid=0 svuid=0 prison=0xffffffff97b66fe0 authid=0x4800000000000007 caps0=0x40ff1cffffffffff caps1=0xdfffffffffffffff attrs=0x8080000040004000
+krw> quit
+OK bye
+```
+
+* `proc 80` returned `proc=0xffffbc3d51b00000`, the `allproc` list head from `status`.
+* `cred 80` returned the WebProcess `ucred`: `uid=0` (after the chain root swap),
+  `authid=0x4800000000000007` (same as `p12fd-ucred`), `prison`, `caps0/1` and `attrs`.
+* An earlier command in the same session, `proc 50`, returned a different process with pid 50
+  (decimal), which shows the pid filter works and that `0x50` must be passed as `80`.
+
+## Public 14.20 evidence (quoted from PR #397, not produced by this repo)
+
+Source: ZigZagBoi1/V14.00-v14.23-Research PR #397, retail PS5 Pro FW 14.20, 2026-12-19.
+Beacon excerpt only; see the PR for the full sanitized log.
+
+p12fd-gpuw-leaf ... newLeaf=0x400089efb4177
+p12fd-gpu-leaf-patch ... wr=0x00000008
+p12fd-gpu-dma-submit ... io=0x00000000
+p12fd-gpu-dma-wait ... ns=0x00000000
+p12fd-gpu-leaf-restore ... newOk=1|restoreWr=0x00000008
+p12fd-gpu-leaf-verified ... ok=1
+p12fd-gpu-srccheck ... srcFlags=0x100000000000017|want=0x100000000000017
+VERDICT P12FD_GPU_WRITE ...
+
+Observed LOAD2 fields in PR #397: flags 0x100000000000003 -> 0x100000000000017,
+target 0xc20009202 -> 0xc20008202, qa 0x0 -> 0x10300, utoken 0x0 -> 0x100000000.

@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+*.bin
+kdump-out*/
+certs/
+beacons.log
+Beacons.log
+*.pem
+*.key
+*.log
+!docs/verification.log
+payloads/kdump/kdump_raw.elf
+payloads/krw/krw_raw.elf
